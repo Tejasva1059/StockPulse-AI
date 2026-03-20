@@ -1,0 +1,206 @@
+"""
+Signal routes for StockPulse AI API - Enhanced Version
+"""
+from fastapi import APIRouter, Query
+from typing import List, Optional
+from datetime import datetime
+import time
+
+from ..services.signal_generator import signal_generator
+from ..services.data_fetcher import data_fetcher
+from ..services.ai_engine import ai_engine
+from ..services.smart_search import smart_search
+from ..services.simulator import simulator
+from ..models.schemas import (
+    Signal, MarketSummary, SearchQuery, SearchResult,
+    SimulationInput, SimulationResult, MarketMood, MissedOpportunity
+)
+
+router = APIRouter(prefix="/signals", tags=["signals"])
+
+_market_mood_cache = {"timestamp": 0.0, "payload": None}
+_signals_cache = {}
+
+
+@router.get("", response_model=List[Signal])
+async def get_signals(
+    limit: int = Query(default=10, ge=1, le=50, description="Number of signals to return"),
+    live_mode: bool = Query(default=False, description="Mark new signals for live mode"),
+    demo_mode: bool = Query(default=False, description="Use curated demo-friendly signals")
+):
+    """
+    Get list of current trading signals.
+    Returns signals sorted by confidence score.
+    """
+    cache_key = f"{limit}:{live_mode}:{demo_mode}"
+    now = time.time()
+    if not live_mode:
+        cached = _signals_cache.get(cache_key)
+        if cached and now - cached["timestamp"] < 8:
+            return cached["payload"]
+
+    signals = signal_generator.generate_signals(limit=limit, mark_new=live_mode, demo_mode=demo_mode)
+    if not live_mode:
+        _signals_cache[cache_key] = {"timestamp": now, "payload": signals}
+    return signals
+
+
+@router.get("/portfolio", response_model=List[Signal])
+async def get_portfolio_alerts():
+    """
+    Get signals related to user's portfolio stocks.
+    """
+    alerts = signal_generator.get_portfolio_alerts()
+    return alerts
+
+
+@router.get("/market-summary")
+async def get_market_summary():
+    """
+    Get current market indices summary (NIFTY, BANKNIFTY, SENSEX).
+    """
+    summary = data_fetcher.get_market_summary()
+    summary["last_updated"] = datetime.now().isoformat()
+    return MarketSummary(**summary)
+
+
+@router.get("/why-matters/{signal_id}")
+async def get_why_matters(
+    signal_id: str,
+    stock_name: str,
+    signal_types: str,
+    confidence: int,
+    historical_success: str = "4 out of 5"
+):
+    """
+    Get AI-generated 'Why This Matters' explanation for a signal.
+    """
+    signal_list = signal_types.split(",")
+    explanation = ai_engine.generate_why_this_matters(
+        stock_name=stock_name,
+        signal_types=signal_list,
+        confidence=confidence,
+        historical_success_rate=historical_success,
+    )
+    return {"explanation": explanation}
+
+
+@router.post("/search", response_model=SearchResult)
+async def search_signals(query: SearchQuery):
+    """
+    Smart AI-powered search for signals.
+    Natural language queries like "Show bullish stocks today"
+    """
+    # Get all signals first
+    all_signals = signal_generator.generate_signals(limit=20)
+
+    # Search through them
+    result = smart_search.search(query.query, all_signals)
+    return result
+
+
+@router.get("/search/suggestions")
+async def get_search_suggestions(
+    q: str = Query(default="", description="Partial query for suggestions")
+):
+    """
+    Get search suggestions based on partial input.
+    """
+    suggestions = smart_search.get_suggestions(q)
+    return {"suggestions": suggestions}
+
+
+@router.post("/simulate", response_model=SimulationResult)
+async def simulate_investment(input_data: SimulationInput):
+    """
+    Simulate what would have happened if you invested based on a signal.
+    """
+    result = simulator.simulate_investment(
+        stock_symbol=input_data.stock_symbol,
+        investment_amount=input_data.investment_amount,
+        entry_date=input_data.entry_date,
+    )
+    return result
+
+
+@router.post("/simulate/portfolio")
+async def simulate_portfolio_investment(
+    stocks: List[str] = Query(description="List of stock symbols"),
+    amount_per_stock: float = Query(default=10000, description="Investment per stock")
+):
+    """
+    Simulate investment across multiple stocks.
+    """
+    result = simulator.simulate_portfolio(stocks, amount_per_stock)
+    return result
+
+
+@router.get("/live")
+async def get_live_signals(
+    limit: int = Query(default=10, ge=1, le=20),
+    demo_mode: bool = Query(default=False, description="Use curated demo-friendly signals")
+):
+    """
+    Get signals optimized for live mode with new signal markers.
+    Designed to be called every 15 seconds for auto-refresh.
+    """
+    signals = signal_generator.generate_signals(limit=limit, mark_new=True, demo_mode=demo_mode)
+    return {
+        "signals": signals,
+        "timestamp": datetime.now().isoformat(),
+        "new_count": sum(1 for s in signals if s.is_new),
+    }
+
+
+@router.get("/missed-opportunities", response_model=List[MissedOpportunity])
+async def get_missed_opportunities():
+    """Get recent opportunities that performed well after a valid signal."""
+    return signal_generator.get_missed_opportunities()
+
+
+@router.get("/market-mood", response_model=MarketMood)
+async def get_market_mood():
+    """Get aggregate market sentiment from signal breadth + index direction."""
+
+    now = time.time()
+    if _market_mood_cache["payload"] and now - _market_mood_cache["timestamp"] < 15:
+        return _market_mood_cache["payload"]
+
+    signals = signal_generator.generate_signals(limit=20)
+    summary = data_fetcher.get_market_summary()
+
+    if not signals:
+        payload = MarketMood(
+            mood="Neutral",
+            positive_signal_percent=50.0,
+            index_movement_percent=0.0,
+            explanation="Signal coverage is limited, so market mood is currently neutral.",
+            timestamp=datetime.now().isoformat(),
+        )
+    else:
+        positive_signals = sum(1 for s in signals if s.sentiment.value == "Positive")
+        positive_percent = (positive_signals / len(signals)) * 100
+        index_move = float(summary.get("nifty_change_percent", 0))
+
+        mood_score = (positive_percent - 50) + (index_move * 8)
+        if mood_score >= 8:
+            mood = "Bullish"
+        elif mood_score <= -8:
+            mood = "Bearish"
+        else:
+            mood = "Neutral"
+
+        payload = MarketMood(
+            mood=mood,
+            positive_signal_percent=round(positive_percent, 1),
+            index_movement_percent=round(index_move, 2),
+            explanation=(
+                f"{positive_signals}/{len(signals)} tracked opportunities are positive "
+                f"with NIFTY move at {index_move:+.2f}% today."
+            ),
+            timestamp=datetime.now().isoformat(),
+        )
+
+    _market_mood_cache["timestamp"] = now
+    _market_mood_cache["payload"] = payload
+    return payload
