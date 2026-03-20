@@ -2,7 +2,6 @@
 
 An AI-powered stock market signal detection system that scans market data and converts it into actionable insights for retail investors. Built with a Zerodha Kite-inspired dark theme UI.
 
-![StockPulse AI](https://via.placeholder.com/800x400/111111/00D09C?text=StockPulse+AI)
 
 ## Features
 
