@@ -30,6 +30,8 @@ const DetailPanel = ({ signal, onClose, analysisMode = 'beginner' }) => {
   const [loading, setLoading] = useState(true);
   const [whyMatters, setWhyMatters] = useState(null);
   const [loadingWhy, setLoadingWhy] = useState(false);
+  const [patternIntel, setPatternIntel] = useState(null);
+  const [loadingPatternIntel, setLoadingPatternIntel] = useState(false);
   const [chartPeriod, setChartPeriod] = useState('1mo');
   const [activeTab, setActiveTab] = useState('overview'); // overview, analysis, trade
 
@@ -37,6 +39,7 @@ const DetailPanel = ({ signal, onClose, analysisMode = 'beginner' }) => {
     if (signal) {
       fetchStockData();
       setWhyMatters(null);
+      fetchPatternIntelligence();
     }
   }, [signal?.stock_symbol, chartPeriod]);
 
@@ -67,6 +70,19 @@ const DetailPanel = ({ signal, onClose, analysisMode = 'beginner' }) => {
       console.error('Failed to fetch why matters:', error);
     } finally {
       setLoadingWhy(false);
+    }
+  };
+
+  const fetchPatternIntelligence = async () => {
+    try {
+      setLoadingPatternIntel(true);
+      const data = await signalApi.getPatternIntelligence(signal.stock_symbol);
+      setPatternIntel(data);
+    } catch (error) {
+      console.error('Failed to fetch pattern intelligence:', error);
+      setPatternIntel(null);
+    } finally {
+      setLoadingPatternIntel(false);
     }
   };
 
@@ -373,6 +389,46 @@ const DetailPanel = ({ signal, onClose, analysisMode = 'beginner' }) => {
             {signal.signal_breakdown && signal.signal_breakdown.length > 0 && (
               <SignalBreakdown breakdown={signal.signal_breakdown} />
             )}
+
+            {/* Pattern Intelligence */}
+            <div className="card">
+              <h3 className="font-semibold text-gray-100 mb-3 flex items-center gap-2">
+                <BarChart3 className="w-4 h-4 text-primary" />
+                Chart Pattern Intelligence
+              </h3>
+
+              {loadingPatternIntel ? (
+                <div className="text-sm text-gray-500 flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Running stock-specific backtest...
+                </div>
+              ) : patternIntel?.patterns?.length ? (
+                <>
+                  <p className="text-xs text-gray-500 mb-3">{patternIntel.summary}</p>
+                  <div className="space-y-2">
+                    {patternIntel.patterns.slice(0, 3).map((pattern, idx) => (
+                      <div key={`${pattern.pattern_name}-${idx}`} className="bg-dark-500 rounded-lg p-3 border border-dark-400">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-medium text-gray-200">{pattern.pattern_name}</p>
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-primary/20 text-primary">
+                            {pattern.win_rate_percent}% hit rate
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">{pattern.plain_english_explanation}</p>
+                        <div className="mt-2 text-xs text-gray-400 flex flex-wrap gap-3">
+                          <span>Avg: {pattern.average_return_percent}%</span>
+                          <span>Best: {pattern.best_return_percent}%</span>
+                          <span>Worst: {pattern.worst_return_percent}%</span>
+                          <span>Samples: {pattern.occurrences}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-gray-500">Pattern backtest unavailable for this symbol right now.</p>
+              )}
+            </div>
 
             {/* Timeline */}
             {signal.timeline && signal.timeline.length > 0 && (

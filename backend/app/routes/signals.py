@@ -11,9 +11,16 @@ from ..services.data_fetcher import data_fetcher
 from ..services.ai_engine import ai_engine
 from ..services.smart_search import smart_search
 from ..services.simulator import simulator
+from ..services.opportunity_radar import opportunity_radar
+from ..services.pattern_intelligence import pattern_intelligence
+from ..services.market_chat import market_chat
+from ..services.market_video_engine import market_video_engine
 from ..models.schemas import (
     Signal, MarketSummary, SearchQuery, SearchResult,
-    SimulationInput, SimulationResult, MarketMood, MissedOpportunity
+    SimulationInput, SimulationResult, MarketMood, MissedOpportunity,
+    RadarAlert, RadarStatus, PatternIntelligenceResponse,
+    MarketChatRequest, MarketChatResponse,
+    VideoGenerationRequest, VideoGenerationResponse
 )
 
 router = APIRouter(prefix="/signals", tags=["signals"])
@@ -155,7 +162,59 @@ async def get_live_signals(
 @router.get("/missed-opportunities", response_model=List[MissedOpportunity])
 async def get_missed_opportunities():
     """Get recent opportunities that performed well after a valid signal."""
+    opportunities = opportunity_radar.get_missed_opportunities(limit=5)
+    if opportunities:
+        return opportunities
     return signal_generator.get_missed_opportunities()
+
+
+@router.get("/opportunity-radar", response_model=List[RadarAlert])
+async def get_opportunity_radar(
+    limit: int = Query(default=10, ge=1, le=25, description="Number of radar alerts to return"),
+):
+    """Get ranked Opportunity Radar alerts from the latest scan cycle."""
+    alerts = opportunity_radar.get_alerts(limit=limit)
+    if alerts:
+        return alerts
+
+    # Warm start when service has not scanned yet.
+    opportunity_radar.run_scan(limit=max(limit, 20))
+    return opportunity_radar.get_alerts(limit=limit)
+
+
+@router.get("/opportunity-radar/status", response_model=RadarStatus)
+async def get_opportunity_radar_status():
+    """Get Opportunity Radar background scan status."""
+    return opportunity_radar.get_status()
+
+
+@router.post("/opportunity-radar/run", response_model=RadarStatus)
+async def run_opportunity_radar_scan(
+    limit: int = Query(default=25, ge=5, le=50, description="Stocks to scan in this manual cycle"),
+):
+    """Trigger an immediate Opportunity Radar scan."""
+    return opportunity_radar.run_scan(limit=limit)
+
+
+@router.get("/pattern-intelligence/{symbol}", response_model=PatternIntelligenceResponse)
+async def get_pattern_intelligence(symbol: str):
+    """Get stock-specific chart pattern intelligence with backtested outcomes."""
+    return pattern_intelligence.get_stock_pattern_intelligence(symbol)
+
+
+@router.post("/chat", response_model=MarketChatResponse)
+async def market_chat_query(payload: MarketChatRequest):
+    """Portfolio-aware market chat with source-cited responses."""
+    return market_chat.chat(payload.query, include_portfolio=payload.include_portfolio)
+
+
+@router.post("/video-engine/generate", response_model=VideoGenerationResponse)
+async def generate_market_video(payload: VideoGenerationRequest):
+    """Generate an AI storyboard/script package for a 30-90 second market video."""
+    return market_video_engine.generate(
+        duration_seconds=payload.duration_seconds,
+        theme=payload.theme,
+    )
 
 
 @router.get("/market-mood", response_model=MarketMood)

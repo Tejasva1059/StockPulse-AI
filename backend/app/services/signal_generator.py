@@ -19,6 +19,7 @@ from ..models.schemas import (
 from .data_fetcher import data_fetcher
 from .ai_engine import ai_engine
 from .scoring_engine import scoring_engine
+from .pattern_intelligence import pattern_intelligence
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +136,8 @@ class SignalGenerator:
         )
 
         # Generate historical insight (enhanced)
-        historical = self._generate_historical_insight(signal_types, confidence)
+        backtest_hint = pattern_intelligence.get_backtest_hint_for_signal(symbol, signal_types)
+        historical = self._generate_historical_insight(signal_types, confidence, backtest_hint)
 
         # Check if in portfolio
         is_portfolio = symbol in self.user_portfolio
@@ -363,9 +365,29 @@ class SignalGenerator:
     def _generate_historical_insight(
         self,
         signal_types: List[SignalType],
-        confidence: int
+        confidence: int,
+        backtest_hint: Optional[Dict] = None,
     ) -> HistoricalInsight:
         """Generate enhanced historical success insight"""
+
+        if backtest_hint:
+            wins = max(1, int(backtest_hint["wins"]))
+            occurrences = max(wins, int(backtest_hint["occurrences"]))
+            avg = float(backtest_hint["avg_return"])
+            best = float(backtest_hint["best"])
+            worst = float(backtest_hint["worst"])
+
+            avg_prefix = "+" if avg >= 0 else ""
+            best_prefix = "+" if best >= 0 else ""
+            worst_prefix = "+" if worst >= 0 else ""
+
+            return HistoricalInsight(
+                success_rate=f"{wins} out of {occurrences}",
+                average_return=f"{avg_prefix}{avg:.1f}%",
+                sample_size=occurrences,
+                best_case=f"{best_prefix}{best:.1f}%",
+                worst_case=f"{worst_prefix}{worst:.1f}%",
+            )
 
         base_success = 3 + (confidence // 20)
         sample_size = 5 + random.randint(0, 5)

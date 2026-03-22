@@ -6,24 +6,51 @@ An AI-powered stock market signal detection system that scans market data and co
 ## Features
 
 ### Core Features
-- **Opportunity Radar**: Real-time scanning for trading opportunities across Indian stocks
-- **Multi-Signal Detection**:
+- **Opportunity Radar (Continuous)**: Background scan loop with ranked daily alerts and missed-opportunity surfacing
+- **Multi-Signal Detection Engine**:
   - Promoter/Insider Buying
   - Earnings Beat/Miss
   - Technical Breakout
   - Volume Spike
   - Bullish/Bearish Patterns
+- **Market Mood Indicator**: Aggregated bullish/bearish breadth + index movement context
 
 ### AI-Powered Analysis
 - **AI Verdict**: Professional analysis explaining signal significance
 - **Simple Explanations**: Plain English explanations for retail investors
+- **Pro Analysis Mode**: Detailed analyst-style interpretation with technical + valuation context
+- **Why Not Engine**: Risk-first counter-view before taking action
 - **Suggested Actions**: Buy / Watch / Hold / Avoid recommendations
 - **Historical Insights**: Success rates and average returns from similar patterns
+- **Source Attribution**: Signal-level source tags for transparency
+
+### Chart Pattern Intelligence
+- **Stock-Specific Backtesting**: Pattern outcomes computed from each stock's own historical series
+- **Pattern Coverage**:
+  - Breakout
+  - Reversal
+  - Support Bounce
+  - Momentum Divergence
+- **Backtest Metrics**: Hit rate, average return, median return, best/worst case, sample count
+
+### Market Chat (Next Gen)
+- **Portfolio-Aware Responses**: Prioritizes opportunities matching your watchlist
+- **Multi-Step Analysis Trace**: Query interpretation, retrieval, and ranking steps
+- **Source-Cited Answers**: Citation chips shown in UI for explainability
 
 ### Personalization
 - **Portfolio Management**: Add your stocks for personalized alerts
 - **Portfolio Alerts**: Highlighted signals for your watchlist
 - **Risk Assessment**: Low/Medium/High risk categorization
+
+### AI Market Video Engine
+- **Auto Storyboard (30-90s)**: Generates headline, narration script, and timed scenes
+- **Visual Segments Included**:
+  - Race-chart style opportunity snapshot
+  - Sector rotation summary
+  - FII/DII flow narrative
+  - IPO tracker highlights
+- **One-Click UI Flow**: Generate and preview video pack from Market Trends page
 
 ### UI/UX
 - **Zerodha Kite-Inspired Design**: Dark theme, minimal, professional
@@ -112,6 +139,9 @@ stockpulse-ai/
 | GET | `/api/signals/portfolio` | Get portfolio-specific alerts |
 | GET | `/api/signals/market-summary` | Get market indices data |
 | GET | `/api/signals/why-matters/{id}` | Get "Why This Matters" explanation |
+| GET | `/api/signals/pattern-intelligence/{symbol}` | Stock-specific pattern detection + backtested hit rates |
+| POST | `/api/signals/chat` | Portfolio-aware market chat with source citations |
+| POST | `/api/signals/video-engine/generate` | Generate 30-90s AI market video storyboard package |
 
 ### Stocks
 | Method | Endpoint | Description |
@@ -213,13 +243,16 @@ npm run dev -- --host 127.0.0.1 --port 5174
 - View all active trading signals
 - See market summary (NIFTY, Bank NIFTY, SENSEX)
 - Filter by: All Signals, High Confidence, Portfolio Only
+- Run Market Chat search and review source-cited response chips
 - Click any card to see detailed analysis on the right panel
 
 ### 2. Signal Details
 - View price chart (7d / 1mo / 3mo)
 - See all active signals for the stock
 - Review confidence score and risk level
-- Read AI Verdict and Simple Explanation
+- Read AI Verdict, Beginner explanation, and Pro explanation
+- Review Why Not (risk intelligence) before action
+- Inspect Chart Pattern Intelligence with stock-specific backtest metrics
 - Click "Why This Matters" for deeper insight
 
 ### 3. Alerts Page
@@ -232,6 +265,36 @@ npm run dev -- --host 127.0.0.1 --port 5174
 - Quick add popular stocks with one click
 - View personalized alerts for your portfolio
 - Portfolio alerts are highlighted with lightning bolt icon
+
+### 5. Market Trends Page
+- Review market trend health and top conviction leaders
+- Generate AI Market Video pack (headline + script + timed scenes)
+- Demo FII/DII flow, sector rotation, and IPO tracker segments
+
+---
+
+## 5-Minute Demo Script (Presentation Ready)
+
+### Minute 0-1: Problem and Product
+- Retail investors face data overload and late reaction cycles.
+- StockPulse AI converts noisy data into actionable, risk-aware opportunities.
+
+### Minute 1-2: Opportunity Radar
+- Show the Dashboard with active signals and market mood.
+- Highlight confidence score, one-line insight, and suggested action.
+
+### Minute 2-3: Deep Explainability
+- Open a signal in Detail Panel.
+- Walk through Why Not risks, source tags, and pattern backtest stats.
+
+### Minute 3-4: Market Chat
+- Ask: "Show bullish high-confidence opportunities in my portfolio".
+- Show multi-step interpretation and source-cited output.
+
+### Minute 4-5: AI Video Engine
+- Open Market Trends and generate a 60-second video pack.
+- Present auto-script scenes: race chart, sector rotation, FII/DII, IPO tracker.
+- Close with: "From signals to explainability to content generation, end-to-end intelligence layer achieved."
 
 ---
 
@@ -255,6 +318,20 @@ Each stock can generate multiple signal types with:
 | Variable | Description | Required |
 |----------|-------------|----------|
 | `OPENAI_API_KEY` | OpenAI API key for real AI insights | No (uses mock) |
+| `ALLOWED_ORIGINS` | Comma-separated frontend origins for backend CORS (for example: `https://your-app.vercel.app`) | Yes (for production) |
+| `VITE_API_BASE_URL` | Frontend API base URL (for example: `https://your-backend.onrender.com/api`) | Yes (for production) |
+
+### Production Deploy Notes (Vercel + Render/Railway)
+
+Backend (Render or Railway):
+
+- Set `ALLOWED_ORIGINS` to your Vercel URL.
+- Start command: `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+
+Frontend (Vercel):
+
+- Set `VITE_API_BASE_URL` to your backend public URL with `/api` suffix.
+- Example: `https://your-backend.onrender.com/api`
 
 ---
 

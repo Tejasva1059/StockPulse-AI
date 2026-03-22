@@ -59,22 +59,25 @@ const Sidebar = () => {
         {/* Secondary nav */}
         <ul className="space-y-2">
           <li>
-            <a href="#" className="nav-link">
+            <NavLink to="/market-trends" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <TrendingUp className="w-5 h-5" />
               <span>Market Trends</span>
-            </a>
+              <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-dark-500 text-gray-500">Soon</span>
+            </NavLink>
           </li>
           <li>
-            <a href="#" className="nav-link">
+            <NavLink to="/settings" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <Settings className="w-5 h-5" />
               <span>Settings</span>
-            </a>
+              <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-dark-500 text-gray-500">Soon</span>
+            </NavLink>
           </li>
           <li>
-            <a href="#" className="nav-link">
+            <NavLink to="/help" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <HelpCircle className="w-5 h-5" />
               <span>Help</span>
-            </a>
+              <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-dark-500 text-gray-500">Soon</span>
+            </NavLink>
           </li>
         </ul>
       </nav>

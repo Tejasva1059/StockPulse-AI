@@ -1,7 +1,7 @@
 """
 Pydantic schemas for StockPulse AI API - Enhanced Version
 """
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional, Dict
 from enum import Enum
 from datetime import datetime
@@ -195,6 +195,29 @@ class MarketMood(BaseModel):
     timestamp: str
 
 
+class RadarAlert(BaseModel):
+    id: str
+    stock_symbol: str
+    stock_name: str
+    trigger: str
+    trigger_group: str
+    summary: str
+    confidence_score: int
+    sentiment: Sentiment
+    risk_level: RiskLevel
+    detected_at: str
+    sources: List[SignalSource] = Field(default_factory=list)
+    actionable: bool = True
+
+
+class RadarStatus(BaseModel):
+    last_scan_at: Optional[str] = None
+    scan_count: int
+    alert_count: int
+    missed_opportunity_count: int
+    last_error: Optional[str] = None
+
+
 # What-If Simulator models
 class SimulationInput(BaseModel):
     stock_symbol: str
@@ -228,3 +251,76 @@ class SearchResult(BaseModel):
     explanation: str
     query_interpretation: str
     total_matches: int
+
+
+class PatternBacktestStat(BaseModel):
+    pattern_name: str
+    occurrences: int
+    win_rate_percent: float
+    average_return_percent: float
+    median_return_percent: float
+    best_return_percent: float
+    worst_return_percent: float
+    horizon_days: int
+    plain_english_explanation: str
+
+
+class PatternIntelligenceResponse(BaseModel):
+    stock_symbol: str
+    stock_name: str
+    evaluated_period_days: int
+    generated_at: str
+    summary: str
+    patterns: List[PatternBacktestStat]
+
+
+class MarketChatRequest(BaseModel):
+    query: str
+    include_portfolio: bool = True
+
+
+class MarketChatStep(BaseModel):
+    step: str
+    outcome: str
+
+
+class MarketChatCitation(BaseModel):
+    source: str
+    detail: str
+
+
+class MarketChatResponse(BaseModel):
+    query: str
+    query_interpretation: str
+    final_answer: str
+    total_matches: int
+    analysis_steps: List[MarketChatStep]
+    citations: List[MarketChatCitation]
+    signals: List[Signal]
+
+
+class VideoScene(BaseModel):
+    start_second: int
+    end_second: int
+    title: str
+    narration: str
+    visual: str
+    metric_label: str
+    metric_value: str
+
+
+class VideoGenerationRequest(BaseModel):
+    duration_seconds: int = 60
+    theme: str = "daily-market-wrap"
+
+
+class VideoGenerationResponse(BaseModel):
+    video_id: str
+    duration_seconds: int
+    generated_at: str
+    headline: str
+    script: str
+    scenes: List[VideoScene]
+    fii_dii_flow: str
+    sector_rotation: List[str]
+    ipo_tracker: List[str]

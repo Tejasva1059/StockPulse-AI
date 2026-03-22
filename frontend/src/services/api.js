@@ -4,7 +4,7 @@
  */
 import axios from 'axios';
 
-const API_BASE_URL = '/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 // Create axios instance with default config
 const api = axios.create({
@@ -98,6 +98,15 @@ export const signalApi = {
     });
   },
 
+  // Get chart pattern intelligence for a stock
+  getPatternIntelligence: async (symbol) => {
+    const key = `pattern-intelligence:${symbol}`;
+    return getCached(key, 60000, async () => {
+      const response = await api.get(`/signals/pattern-intelligence/${encodeURIComponent(symbol)}`);
+      return response.data;
+    });
+  },
+
   // Get "why this matters" explanation
   getWhyMatters: async (signalId, stockName, signalTypes, confidence, historicalSuccess) => {
     const params = new URLSearchParams({
@@ -112,8 +121,12 @@ export const signalApi = {
 
   // Smart AI Search
   searchSignals: async (query) => {
-    const response = await api.post('/signals/search', { query });
-    return response.data;
+    const response = await api.post('/signals/chat', { query, include_portfolio: true });
+    const payload = response.data;
+    return {
+      ...payload,
+      explanation: payload.final_answer,
+    };
   },
 
   // Get search suggestions
@@ -138,6 +151,15 @@ export const signalApi = {
     stocks.forEach((s) => params.append('stocks', s));
     params.append('amount_per_stock', amountPerStock.toString());
     const response = await api.post(`/signals/simulate/portfolio?${params}`);
+    return response.data;
+  },
+
+  // Generate AI market video storyboard package
+  generateMarketVideo: async (durationSeconds = 60, theme = 'daily-market-wrap') => {
+    const response = await api.post('/signals/video-engine/generate', {
+      duration_seconds: durationSeconds,
+      theme,
+    });
     return response.data;
   },
 };

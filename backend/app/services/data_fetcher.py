@@ -137,6 +137,43 @@ class DataFetcher:
             logger.error(f"Error fetching market summary: {e}")
             return get_mock_market_summary()
 
+    def get_price_history(self, symbol: str, period: str = "1y") -> List[Dict]:
+        """Fetch historical OHLCV series for pattern analysis."""
+        if self.use_mock:
+            if symbol not in INDIAN_STOCKS and not symbol.endswith('.NS') and not symbol.endswith('.BO'):
+                symbol = f"{symbol}.NS"
+            stock = INDIAN_STOCKS.get(symbol)
+            if not stock:
+                return []
+            return generate_price_history(stock["base_price"], days=260)
+
+        try:
+            if not symbol.endswith('.NS') and not symbol.endswith('.BO'):
+                symbol = f"{symbol}.NS"
+
+            ticker = yf.Ticker(symbol)
+            hist = ticker.history(period=period)
+            if hist.empty:
+                logger.warning(f"No historical series found for {symbol}, using mock history")
+                stock = INDIAN_STOCKS.get(symbol)
+                return generate_price_history(stock["base_price"], days=260) if stock else []
+
+            output: List[Dict] = []
+            for date, row in hist.iterrows():
+                output.append({
+                    "date": date.strftime("%Y-%m-%d"),
+                    "price": round(float(row["Close"]), 2),
+                    "open": round(float(row["Open"]), 2),
+                    "high": round(float(row["High"]), 2),
+                    "low": round(float(row["Low"]), 2),
+                    "volume": int(row["Volume"]),
+                })
+            return output
+        except Exception as e:
+            logger.error(f"Error fetching historical series for {symbol}: {e}")
+            stock = INDIAN_STOCKS.get(symbol)
+            return generate_price_history(stock["base_price"], days=260) if stock else []
+
     def get_all_stocks(self) -> List[str]:
         """Get list of all tracked stock symbols"""
         return list(INDIAN_STOCKS.keys())

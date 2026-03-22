@@ -275,6 +275,19 @@ const Dashboard = () => {
                     <p className="text-sm text-gray-400 mt-1">
                       {searchResults.explanation}
                     </p>
+                    {searchResults.citations && searchResults.citations.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {searchResults.citations.slice(0, 4).map((citation, idx) => (
+                          <span
+                            key={`${citation.source}-${idx}`}
+                            className="text-[11px] px-2 py-0.5 rounded-full bg-dark-600 text-gray-300 border border-dark-500"
+                            title={citation.detail}
+                          >
+                            Source: {citation.source}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <button
