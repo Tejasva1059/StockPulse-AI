@@ -173,6 +173,27 @@ class PortfolioResponse(BaseModel):
     alerts: List[Signal]
 
 
+class AuthRegisterInput(BaseModel):
+    username: str
+    password: str
+
+
+class AuthLoginInput(BaseModel):
+    username: str
+    password: str
+
+
+class AuthUser(BaseModel):
+    user_id: str
+    username: str
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: AuthUser
+
+
 class MarketSummary(BaseModel):
     nifty_50: float
     nifty_change: float
@@ -216,6 +237,47 @@ class RadarStatus(BaseModel):
     alert_count: int
     missed_opportunity_count: int
     last_error: Optional[str] = None
+
+
+class MarketFeedEvent(BaseModel):
+    source: str
+    category: str
+    symbol: Optional[str] = None
+    headline: str
+    url: Optional[str] = None
+    published_at: str
+    ingested_at: Optional[str] = None
+
+
+class MarketFeedStatus(BaseModel):
+    last_refresh_at: Optional[str] = None
+    total_events: int
+    available_sources: List[str]
+    last_error: Optional[str] = None
+
+
+class SignalHistoryEntry(BaseModel):
+    run_id: int
+    signal_id: Optional[str] = None
+    stock_symbol: str
+    stock_name: str
+    confidence_score: int
+    sentiment: str
+    risk_level: str
+    suggested_action: str
+    trigger: Optional[str] = None
+    one_line_insight: Optional[str] = None
+    detected_at: str
+    sources: List[str] = Field(default_factory=list)
+
+
+class RadarRunHistoryEntry(BaseModel):
+    run_id: int
+    scanned_at: str
+    total_signals: int
+    total_alerts: int
+    market_event_count: int
+    notes: Optional[str] = None
 
 
 # What-If Simulator models

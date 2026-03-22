@@ -43,7 +43,13 @@ class SignalGenerator:
         """Get current portfolio"""
         return self.user_portfolio
 
-    def generate_signals(self, limit: int = 10, mark_new: bool = False, demo_mode: bool = False) -> List[Signal]:
+    def generate_signals(
+        self,
+        limit: int = 10,
+        mark_new: bool = False,
+        demo_mode: bool = False,
+        portfolio_symbols: Optional[List[str]] = None,
+    ) -> List[Signal]:
         """Generate signals for all tracked stocks"""
         if demo_mode:
             return self.generate_demo_signals(limit)
@@ -76,12 +82,14 @@ class SignalGenerator:
 
         current_ids = set()
 
+        portfolio_set = set(portfolio_symbols if portfolio_symbols is not None else self.user_portfolio)
+
         for symbol in signal_stocks:
             stock_data = data_fetcher.get_stock_data(symbol)
             if not stock_data:
                 continue
 
-            signal = self._create_signal(symbol, stock_data, mark_new)
+            signal = self._create_signal(symbol, stock_data, mark_new, portfolio_set)
             if signal:
                 signals.append(signal)
                 current_ids.add(signal.id)
@@ -110,7 +118,13 @@ class SignalGenerator:
 
         return self._create_signal(symbol, stock_data)
 
-    def _create_signal(self, symbol: str, stock_data: Dict, mark_new: bool = False) -> Signal:
+    def _create_signal(
+        self,
+        symbol: str,
+        stock_data: Dict,
+        mark_new: bool = False,
+        portfolio_set: Optional[set] = None,
+    ) -> Signal:
         """Create an enhanced signal object for a stock"""
 
         # Determine signal types
@@ -140,7 +154,8 @@ class SignalGenerator:
         historical = self._generate_historical_insight(signal_types, confidence, backtest_hint)
 
         # Check if in portfolio
-        is_portfolio = symbol in self.user_portfolio
+        active_portfolio = portfolio_set if portfolio_set is not None else set(self.user_portfolio)
+        is_portfolio = symbol in active_portfolio
 
         # Map action string to enum
         action_map = {
@@ -409,14 +424,16 @@ class SignalGenerator:
             worst_case=f"{worst_case:.1f}%",
         )
 
-    def get_portfolio_alerts(self) -> List[Signal]:
+    def get_portfolio_alerts(self, portfolio_symbols: Optional[List[str]] = None) -> List[Signal]:
         """Get signals specifically for portfolio stocks"""
         alerts = []
+        active_portfolio = portfolio_symbols if portfolio_symbols is not None else self.user_portfolio
+        active_set = set(active_portfolio)
 
-        for symbol in self.user_portfolio:
+        for symbol in active_portfolio:
             stock_data = data_fetcher.get_stock_data(symbol)
             if stock_data:
-                signal = self._create_signal(symbol, stock_data)
+                signal = self._create_signal(symbol, stock_data, portfolio_set=active_set)
                 if signal:
                     signal.is_portfolio_alert = True
                     alerts.append(signal)

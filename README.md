@@ -140,6 +140,12 @@ stockpulse-ai/
 | GET | `/api/signals/market-summary` | Get market indices data |
 | GET | `/api/signals/why-matters/{id}` | Get "Why This Matters" explanation |
 | GET | `/api/signals/pattern-intelligence/{symbol}` | Stock-specific pattern detection + backtested hit rates |
+| GET | `/api/signals/market-events` | Normalized NSE/BSE/SEBI market events |
+| GET | `/api/signals/market-events/history` | Persisted market events history with source/category filters |
+| GET | `/api/signals/market-events/status` | Market feed connector status |
+| POST | `/api/signals/market-events/refresh` | Force refresh of external market feeds |
+| GET | `/api/signals/history` | Persisted signal snapshots from radar scans |
+| GET | `/api/signals/opportunity-radar/history` | Persisted radar run history (counts + timestamps) |
 | POST | `/api/signals/chat` | Portfolio-aware market chat with source citations |
 | POST | `/api/signals/video-engine/generate` | Generate 30-90s AI market video storyboard package |
 
@@ -148,6 +154,13 @@ stockpulse-ai/
 |--------|----------|-------------|
 | GET | `/api/stock/{symbol}` | Get detailed stock data |
 | GET | `/api/stock/{symbol}/chart` | Get chart data for stock |
+
+### Auth
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/auth/register` | Register a new user account and receive bearer token |
+| POST | `/api/auth/login` | Login and receive bearer token |
+| GET | `/api/auth/me` | Get current authenticated user |
 
 ### Portfolio
 | Method | Endpoint | Description |
@@ -320,6 +333,20 @@ Each stock can generate multiple signal types with:
 | `OPENAI_API_KEY` | OpenAI API key for real AI insights | No (uses mock) |
 | `ALLOWED_ORIGINS` | Comma-separated frontend origins for backend CORS (for example: `https://your-app.vercel.app`) | Yes (for production) |
 | `VITE_API_BASE_URL` | Frontend API base URL (for example: `https://your-backend.onrender.com/api`) | Yes (for production) |
+| `RADAR_SCAN_INTERVAL_SEC` | Radar refresh interval in seconds (default 900) | No |
+| `NSE_CORP_ANN_URL` | Override NSE corporate announcements endpoint | No |
+| `NSE_BULK_DEAL_URL` | Override NSE bulk/block deals endpoint | No |
+| `BSE_ANNOUNCEMENT_RSS_URL` | Override BSE announcement RSS endpoint | No |
+| `SEBI_RSS_URL` | Override SEBI regulatory RSS endpoint | No |
+| `APP_DB_PATH` | SQLite file path for persistence (default: `backend/app/data/stockpulse.db`) | No |
+| `AUTH_SECRET_KEY` | HMAC secret used to sign auth bearer tokens | No |
+| `AUTH_TOKEN_TTL_HOURS` | Auth token expiration in hours (default 24) | No |
+
+### Auth Usage
+
+- Include header for user-scoped portfolio endpoints:
+  - `Authorization: Bearer <token>`
+- If no token is provided, backend uses demo fallback user (`demo-user`) for compatibility.
 
 ### Production Deploy Notes (Vercel + Render/Railway)
 

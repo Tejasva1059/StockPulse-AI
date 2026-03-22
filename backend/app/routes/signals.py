@@ -1,7 +1,7 @@
 """
 Signal routes for StockPulse AI API - Enhanced Version
 """
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Depends
 from typing import List, Optional
 from datetime import datetime
 import time
@@ -15,12 +15,17 @@ from ..services.opportunity_radar import opportunity_radar
 from ..services.pattern_intelligence import pattern_intelligence
 from ..services.market_chat import market_chat
 from ..services.market_video_engine import market_video_engine
+from ..services.market_feeds import market_feed_connector
+from ..services.persistence import persistence_store
+from ..services.auth import get_optional_current_user, CurrentUser
 from ..models.schemas import (
     Signal, MarketSummary, SearchQuery, SearchResult,
     SimulationInput, SimulationResult, MarketMood, MissedOpportunity,
     RadarAlert, RadarStatus, PatternIntelligenceResponse,
     MarketChatRequest, MarketChatResponse,
-    VideoGenerationRequest, VideoGenerationResponse
+    VideoGenerationRequest, VideoGenerationResponse,
+    MarketFeedEvent, MarketFeedStatus,
+    SignalHistoryEntry, RadarRunHistoryEntry
 )
 
 router = APIRouter(prefix="/signals", tags=["signals"])
@@ -53,11 +58,12 @@ async def get_signals(
 
 
 @router.get("/portfolio", response_model=List[Signal])
-async def get_portfolio_alerts():
+async def get_portfolio_alerts(user: CurrentUser = Depends(get_optional_current_user)):
     """
     Get signals related to user's portfolio stocks.
     """
-    alerts = signal_generator.get_portfolio_alerts()
+    portfolio = persistence_store.get_user_portfolio(user.user_id)
+    alerts = signal_generator.get_portfolio_alerts(portfolio)
     return alerts
 
 
@@ -194,6 +200,61 @@ async def run_opportunity_radar_scan(
 ):
     """Trigger an immediate Opportunity Radar scan."""
     return opportunity_radar.run_scan(limit=limit)
+
+
+@router.get("/market-events", response_model=List[MarketFeedEvent])
+async def get_market_events(
+    limit: int = Query(default=30, ge=1, le=200, description="Number of events to return"),
+    category: Optional[str] = Query(default=None, description="Optional category filter"),
+):
+    """Get normalized real-world market events from NSE/BSE/SEBI connectors."""
+    events = market_feed_connector.get_events(limit=limit, category=category)
+    if events:
+        return events
+    market_feed_connector.refresh()
+    return market_feed_connector.get_events(limit=limit, category=category)
+
+
+@router.get("/market-events/history", response_model=List[MarketFeedEvent])
+async def get_market_events_history(
+    limit: int = Query(default=50, ge=1, le=500, description="Number of historical events to return"),
+    category: Optional[str] = Query(default=None, description="Optional category filter"),
+    source: Optional[str] = Query(default=None, description="Optional source filter (NSE/BSE/SEBI)"),
+):
+    """Get persisted market event history from SQLite storage."""
+    records = persistence_store.get_market_event_history(limit=limit, category=category, source=source)
+    return [MarketFeedEvent(**record) for record in records]
+
+
+@router.get("/market-events/status", response_model=MarketFeedStatus)
+async def get_market_events_status():
+    """Get market feed connector status and source availability."""
+    return market_feed_connector.get_status()
+
+
+@router.post("/market-events/refresh", response_model=MarketFeedStatus)
+async def refresh_market_events():
+    """Force-refresh market feed connectors for latest events."""
+    return market_feed_connector.refresh()
+
+
+@router.get("/history", response_model=List[SignalHistoryEntry])
+async def get_signal_history(
+    limit: int = Query(default=100, ge=1, le=500, description="Number of persisted signals to return"),
+    stock_symbol: Optional[str] = Query(default=None, description="Optional stock symbol filter"),
+):
+    """Get persisted radar signal snapshots."""
+    records = persistence_store.get_signal_history(limit=limit, stock_symbol=stock_symbol)
+    return [SignalHistoryEntry(**record) for record in records]
+
+
+@router.get("/opportunity-radar/history", response_model=List[RadarRunHistoryEntry])
+async def get_opportunity_radar_history(
+    limit: int = Query(default=50, ge=1, le=300, description="Number of historical radar runs to return"),
+):
+    """Get persisted opportunity radar scan run history."""
+    records = persistence_store.get_radar_run_history(limit=limit)
+    return [RadarRunHistoryEntry(**record) for record in records]
 
 
 @router.get("/pattern-intelligence/{symbol}", response_model=PatternIntelligenceResponse)

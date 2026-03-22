@@ -15,6 +15,8 @@ import SignalComparisonTool from '../components/SignalComparisonTool';
 import TrustLayerCard from '../components/TrustLayerCard';
 import HowItWorksCard from '../components/HowItWorksCard';
 import MissedOpportunities from '../components/MissedOpportunities';
+import MarketEventsPanel from '../components/MarketEventsPanel';
+import HistoryPanels from '../components/HistoryPanels';
 import { SignalCardSkeleton } from '../components/LoadingSkeleton';
 import { signalApi } from '../services/api';
 
@@ -32,6 +34,13 @@ const Dashboard = () => {
   const [newSignalCount, setNewSignalCount] = useState(0);
   const [marketMood, setMarketMood] = useState(null);
   const [missedOpportunities, setMissedOpportunities] = useState([]);
+  const [marketEvents, setMarketEvents] = useState([]);
+  const [marketEventStatus, setMarketEventStatus] = useState(null);
+  const [marketEventsLoading, setMarketEventsLoading] = useState(false);
+  const [signalHistory, setSignalHistory] = useState([]);
+  const [radarHistory, setRadarHistory] = useState([]);
+  const [eventArchive, setEventArchive] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [analysisMode, setAnalysisMode] = useState('beginner');
   const [demoMode, setDemoMode] = useState(false);
   const liveIntervalRef = useRef(null);
@@ -95,12 +104,59 @@ const Dashboard = () => {
         setMarketMood(null);
       }
 
+      await fetchMarketEvents(false);
+      await fetchHistoryPanels();
+
       setLastUpdated(new Date().toISOString());
     } catch (err) {
       console.error('Failed to fetch data:', err);
       setError('Unable to load market intelligence right now. Please retry.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchMarketEvents = async (forceRefresh = false) => {
+    try {
+      setMarketEventsLoading(true);
+      if (forceRefresh) {
+        await signalApi.refreshMarketEvents();
+      }
+
+      const [events, status] = await Promise.all([
+        signalApi.getMarketEvents(20),
+        signalApi.getMarketEventsStatus(),
+      ]);
+      setMarketEvents(Array.isArray(events) ? events : []);
+      setMarketEventStatus(status || null);
+    } catch (err) {
+      console.warn('Market events unavailable:', err);
+      setMarketEvents([]);
+      setMarketEventStatus(null);
+    } finally {
+      setMarketEventsLoading(false);
+    }
+  };
+
+  const fetchHistoryPanels = async () => {
+    try {
+      setHistoryLoading(true);
+      const [signalsHistoryData, radarRunsData, eventArchiveData] = await Promise.all([
+        signalApi.getSignalHistory(30),
+        signalApi.getRadarRunHistory(20),
+        signalApi.getMarketEventsHistory(30),
+      ]);
+
+      setSignalHistory(Array.isArray(signalsHistoryData) ? signalsHistoryData : []);
+      setRadarHistory(Array.isArray(radarRunsData) ? radarRunsData : []);
+      setEventArchive(Array.isArray(eventArchiveData) ? eventArchiveData : []);
+    } catch (err) {
+      console.warn('History panels unavailable:', err);
+      setSignalHistory([]);
+      setRadarHistory([]);
+      setEventArchive([]);
+    } finally {
+      setHistoryLoading(false);
     }
   };
 
@@ -408,6 +464,19 @@ const Dashboard = () => {
               <TrustLayerCard />
               <HowItWorksCard />
               <MissedOpportunities items={missedOpportunities} />
+              <MarketEventsPanel
+                events={marketEvents}
+                status={marketEventStatus}
+                loading={marketEventsLoading}
+                onRefresh={() => fetchMarketEvents(true)}
+              />
+              <HistoryPanels
+                signalHistory={signalHistory}
+                radarHistory={radarHistory}
+                eventArchive={eventArchive}
+                loading={historyLoading}
+                onRefresh={fetchHistoryPanels}
+              />
 
               {/* Quick Stats */}
               <div className="card">

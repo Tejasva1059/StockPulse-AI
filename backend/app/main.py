@@ -8,8 +8,10 @@ import logging
 import os
 import asyncio
 
-from .routes import signals, stocks, portfolio
+from .routes import signals, stocks, portfolio, auth
 from .services.opportunity_radar import opportunity_radar
+from .services.market_feeds import market_feed_connector
+from .services.persistence import persistence_store
 
 # Configure logging
 logging.basicConfig(
@@ -55,6 +57,7 @@ app.add_middleware(
 app.include_router(signals.router, prefix="/api")
 app.include_router(stocks.router, prefix="/api")
 app.include_router(portfolio.router, prefix="/api")
+app.include_router(auth.router, prefix="/api")
 
 
 @app.get("/")
@@ -81,7 +84,11 @@ async def startup_event():
     logger.info("🚀 StockPulse AI API starting up...")
     logger.info("📊 Ready to generate signals for Indian stocks")
 
+    persistence_store.init_db()
+    logger.info("💾 Persistence ready at %s", persistence_store.db_path)
+
     # Prime an initial scan so the radar API has immediate data.
+    market_feed_connector.refresh()
     opportunity_radar.run_scan(limit=25)
 
     interval_seconds = int(os.getenv("RADAR_SCAN_INTERVAL_SEC", "900"))
@@ -89,6 +96,7 @@ async def startup_event():
     async def radar_loop() -> None:
         while True:
             await asyncio.sleep(max(60, interval_seconds))
+            market_feed_connector.refresh()
             opportunity_radar.run_scan(limit=25)
 
     radar_task = asyncio.create_task(radar_loop())

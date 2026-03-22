@@ -15,6 +15,17 @@ const api = axios.create({
 });
 
 const responseCache = new Map();
+const AUTH_TOKEN_KEY = 'stockpulse_access_token';
+
+export const authStorage = {
+  getToken: () => localStorage.getItem(AUTH_TOKEN_KEY),
+  setToken: (token) => {
+    if (token) {
+      localStorage.setItem(AUTH_TOKEN_KEY, token);
+    }
+  },
+  clearToken: () => localStorage.removeItem(AUTH_TOKEN_KEY),
+};
 
 const getCached = async (key, ttlMs, fetcher) => {
   const cached = responseCache.get(key);
@@ -30,6 +41,10 @@ const getCached = async (key, ttlMs, fetcher) => {
 // Request interceptor for logging
 api.interceptors.request.use(
   (config) => {
+    const token = authStorage.getToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
     console.log(`API Request: ${config.method?.toUpperCase()} ${config.url}`);
     return config;
   },
@@ -94,6 +109,66 @@ export const signalApi = {
   getMarketMood: async () => {
     return getCached('market-mood', 10000, async () => {
       const response = await api.get('/signals/market-mood');
+      return response.data;
+    });
+  },
+
+  // Get normalized market events from external connectors
+  getMarketEvents: async (limit = 20, category = null) => {
+    const key = `market-events:${limit}:${category || 'all'}`;
+    return getCached(key, 20000, async () => {
+      const params = new URLSearchParams({ limit: limit.toString() });
+      if (category) params.append('category', category);
+      const response = await api.get(`/signals/market-events?${params}`);
+      return response.data;
+    });
+  },
+
+  // Get feed connector status
+  getMarketEventsStatus: async () => {
+    const response = await api.get('/signals/market-events/status');
+    return response.data;
+  },
+
+  // Force refresh external market feeds
+  refreshMarketEvents: async () => {
+    const response = await api.post('/signals/market-events/refresh');
+    responseCache.forEach((_, key) => {
+      if (key.startsWith('market-events:') || key.startsWith('market-events-history:')) {
+        responseCache.delete(key);
+      }
+    });
+    return response.data;
+  },
+
+  // Get persisted signal snapshots from radar history
+  getSignalHistory: async (limit = 40, stockSymbol = null) => {
+    const key = `signal-history:${limit}:${stockSymbol || 'all'}`;
+    return getCached(key, 20000, async () => {
+      const params = new URLSearchParams({ limit: limit.toString() });
+      if (stockSymbol) params.append('stock_symbol', stockSymbol);
+      const response = await api.get(`/signals/history?${params}`);
+      return response.data;
+    });
+  },
+
+  // Get persisted opportunity radar run metadata
+  getRadarRunHistory: async (limit = 30) => {
+    const key = `radar-run-history:${limit}`;
+    return getCached(key, 20000, async () => {
+      const response = await api.get(`/signals/opportunity-radar/history?limit=${limit}`);
+      return response.data;
+    });
+  },
+
+  // Get persisted market event archive
+  getMarketEventsHistory: async (limit = 50, category = null, source = null) => {
+    const key = `market-events-history:${limit}:${category || 'all'}:${source || 'all'}`;
+    return getCached(key, 20000, async () => {
+      const params = new URLSearchParams({ limit: limit.toString() });
+      if (category) params.append('category', category);
+      if (source) params.append('source', source);
+      const response = await api.get(`/signals/market-events/history?${params}`);
       return response.data;
     });
   },
@@ -207,6 +282,37 @@ export const portfolioApi = {
   clearPortfolio: async () => {
     const response = await api.delete('/portfolio');
     return response.data;
+  },
+};
+
+/**
+ * Authentication API endpoints
+ */
+export const authApi = {
+  register: async (username, password) => {
+    const response = await api.post('/auth/register', { username, password });
+    if (response.data?.access_token) {
+      authStorage.setToken(response.data.access_token);
+    }
+    return response.data;
+  },
+
+  login: async (username, password) => {
+    const response = await api.post('/auth/login', { username, password });
+    if (response.data?.access_token) {
+      authStorage.setToken(response.data.access_token);
+    }
+    return response.data;
+  },
+
+  me: async () => {
+    const response = await api.get('/auth/me');
+    return response.data;
+  },
+
+  logout: () => {
+    authStorage.clearToken();
+    responseCache.clear();
   },
 };
 

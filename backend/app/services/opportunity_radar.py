@@ -7,8 +7,10 @@ from datetime import datetime
 from threading import Lock
 from typing import List, Dict
 
-from ..models.schemas import Signal, MissedOpportunity, RadarAlert, RadarStatus
+from ..models.schemas import Signal, MissedOpportunity, RadarAlert, RadarStatus, SignalSource
 from .signal_generator import signal_generator
+from .market_feeds import market_feed_connector
+from .persistence import persistence_store
 
 
 class OpportunityRadarService:
@@ -28,8 +30,18 @@ class OpportunityRadarService:
             signals = signal_generator.generate_signals(limit=limit, mark_new=False, demo_mode=False)
             ranked = sorted(signals, key=lambda item: item.confidence_score, reverse=True)
 
-            alerts = [self._signal_to_alert(signal) for signal in ranked[:15]]
+            signal_alerts = [self._signal_to_alert(signal) for signal in ranked[:12]]
+            feed_events = market_feed_connector.get_events(limit=10)
+            event_alerts = [self._event_to_alert(event, idx) for idx, event in enumerate(feed_events[:6], start=1)]
+
+            alerts = signal_alerts + event_alerts
             missed = self._derive_missed_opportunities(ranked)
+
+            persistence_store.save_radar_scan(
+                signals=ranked,
+                alerts=alerts,
+                market_event_count=len(feed_events),
+            )
 
             with self._lock:
                 self._alerts = alerts
@@ -118,6 +130,63 @@ class OpportunityRadarService:
         if "volume" in trigger_lower:
             return "Flow Signal"
         return "Market Signal"
+
+    def _event_to_alert(self, event, idx: int) -> RadarAlert:
+        trigger_group_map = {
+            "corporate-filing": "Corporate Filing",
+            "bulk-block-deal": "Bulk/Block Deal",
+            "bse-announcement": "Exchange Announcement",
+            "regulatory-update": "Regulatory Update",
+        }
+        trigger_group = trigger_group_map.get(event.category, "Market Event")
+
+        source_map = {
+            "NSE": SignalSource.NSE_FILING,
+            "BSE": SignalSource.BSE_ANNOUNCEMENT,
+            "SEBI": SignalSource.NEWS,
+        }
+        mapped_source = source_map.get(event.source, SignalSource.NEWS)
+
+        sentiment = self._sentiment_from_text(event.headline)
+        confidence = 62 if event.category in {"corporate-filing", "bulk-block-deal"} else 55
+
+        return RadarAlert(
+            id=f"radar-event-{idx}",
+            stock_symbol=event.symbol or "N/A",
+            stock_name=event.symbol or event.source,
+            trigger=f"{event.source} {event.category}",
+            trigger_group=trigger_group,
+            summary=event.headline,
+            confidence_score=confidence,
+            sentiment=sentiment,
+            risk_level=self._risk_from_event(event.category),
+            detected_at=event.published_at,
+            sources=[mapped_source],
+            actionable=event.category != "regulatory-update",
+        )
+
+    def _sentiment_from_text(self, text: str):
+        lower = (text or "").lower()
+        positive_keywords = ["buy", "acquire", "approval", "beat", "up", "growth", "win"]
+        negative_keywords = ["penalty", "drop", "miss", "downgrade", "loss", "fall", "warning"]
+
+        if any(keyword in lower for keyword in positive_keywords):
+            from ..models.schemas import Sentiment
+            return Sentiment.POSITIVE
+        if any(keyword in lower for keyword in negative_keywords):
+            from ..models.schemas import Sentiment
+            return Sentiment.NEGATIVE
+
+        from ..models.schemas import Sentiment
+        return Sentiment.NEUTRAL
+
+    def _risk_from_event(self, category: str):
+        from ..models.schemas import RiskLevel
+        if category == "regulatory-update":
+            return RiskLevel.HIGH
+        if category == "bulk-block-deal":
+            return RiskLevel.MEDIUM
+        return RiskLevel.LOW
 
 
 opportunity_radar = OpportunityRadarService()
